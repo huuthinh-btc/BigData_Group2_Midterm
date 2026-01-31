@@ -25,34 +25,34 @@ if len(data) == 0:
 # Pandas dataframe
 pdf = pd.DataFrame(data)
 
-# Force numeric conversion where possible
-pdf = pdf.apply(pd.to_numeric, errors="ignore")
+# Convert numeric columns correctly
+for col in pdf.columns:
+    pdf[col] = pd.to_numeric(pdf[col], errors="ignore")
 
-# Convert to Vaex
+# Vaex dataframe
 df = vaex.from_pandas(pdf)
 
 # Preview
 st.subheader("🔍 Dataset Preview")
 st.dataframe(pdf.head())
 
-# Data types (debug)
+# Data types
 st.subheader("📦 Data Types")
 st.write(pdf.dtypes)
 
-# Vaex stats
+# Vaex statistics
 st.subheader("📈 Basic Statistics (Vaex)")
 st.write(df.describe())
 
-# Histogram
+# Histogram (true data, no fake bin logic)
 numeric_cols = pdf.select_dtypes(include="number").columns.tolist()
 
 if numeric_cols:
     column = st.selectbox("Select numeric column", numeric_cols)
 
-    values = pdf[column].dropna()
-
     fig = px.histogram(
-        values,
+        pdf,
+        x=column,
         nbins=20,
         title=f"Histogram of {column}"
     )
