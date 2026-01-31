@@ -1,3 +1,5 @@
-altair
-pandas
+vaex[full]==4.16.0
 streamlit
+pymongo
+pandas
+plotly
