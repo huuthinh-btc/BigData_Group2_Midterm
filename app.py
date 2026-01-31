@@ -3,6 +3,7 @@ import vaex
 from pymongo import MongoClient
 import pandas as pd
 import plotly.express as px
+import numpy as np
 
 st.set_page_config(page_title="Vaex MongoDB Analytics", layout="wide")
 
@@ -39,10 +40,16 @@ numeric_cols = pdf.select_dtypes(include="number").columns.tolist()
 if numeric_cols:
     column = st.selectbox("Select numeric column", numeric_cols)
 
+    # Vaex histogram
     counts = df.count(binby=column, limits="minmax", shape=20)
 
+    # Real bin values
+    min_val = pdf[column].min()
+    max_val = pdf[column].max()
+    bins = np.linspace(min_val, max_val, len(counts))
+
     fig = px.bar(
-        x=list(range(len(counts))),
+        x=bins,
         y=counts,
         labels={"x": column, "y": "Count"},
         title=f"Histogram of {column}"
