@@ -2,6 +2,7 @@ import streamlit as st
 import vaex
 from pymongo import MongoClient
 import pandas as pd
+import plotly.express as px
 
 st.set_page_config(page_title="Vaex MongoDB Analytics", layout="wide")
 
@@ -14,7 +15,7 @@ client = MongoClient(uri)
 db = client["bigdata_midterm"]
 collection = db["banking_call"]
 
-# Load data from MongoDB
+# Load data
 data = list(collection.find({}, {"_id": 0}))
 
 if len(data) == 0:
@@ -22,25 +23,34 @@ if len(data) == 0:
     st.stop()
 
 pdf = pd.DataFrame(data)
-
-# Convert to Vaex dataframe
 df = vaex.from_pandas(pdf)
 
+# Preview
 st.subheader("🔍 Dataset Preview")
 st.dataframe(pdf.head())
 
+# Statistics
 st.subheader("📈 Basic Statistics (Vaex)")
 st.write(df.describe())
 
-# Column selection
+# Histogram
 numeric_cols = pdf.select_dtypes(include="number").columns.tolist()
 
 if numeric_cols:
-    column = st.selectbox("Select numeric column for histogram", numeric_cols)
-    hist = df[column].histogram()
-    st.subheader(f"Histogram: {column}")
-    st.write(hist)
+    column = st.selectbox("Select numeric column", numeric_cols)
+
+    counts = df.count(binby=column, limits="minmax", shape=20)
+
+    fig = px.bar(
+        x=list(range(len(counts))),
+        y=counts,
+        labels={"x": column, "y": "Count"},
+        title=f"Histogram of {column}"
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
 else:
-    st.warning("No numeric columns available for histogram")
+    st.warning("No numeric columns available")
 
 st.success("✅ Vaex is running successfully online!")
