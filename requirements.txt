@@ -1,4 +1,5 @@
 vaex[full]==4.16.0
+pydantic<2
 streamlit
 pymongo
 pandas
