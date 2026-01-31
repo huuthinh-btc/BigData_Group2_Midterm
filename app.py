@@ -98,4 +98,18 @@ if numeric_cols:
         # Tạo trục X cho biểu đồ
         x_values = np.linspace(min_val, max_val, 30)
 
-        fig, ax = plt
+        fig, ax = plt.subplots(figsize=(10, 4))
+        ax.bar(x_values, counts, width=(max_val - min_val)/30, color='#1f77b4', edgecolor='white')
+        
+        ax.set_title(f"Phân phối của: {column}", fontsize=14)
+        ax.set_xlabel(column)
+        ax.set_ylabel("Tần suất (Count)")
+        ax.grid(axis='y', linestyle='--', alpha=0.7)
+        
+        st.pyplot(fig)
+    except Exception as e:
+        st.error(f"Không thể vẽ biểu đồ cho cột này: {e}")
+else:
+    st.warning("⚠️ Không tìm thấy cột dữ liệu số.")
+
+st.success("✅ Dashboard đã khắc phục lỗi DataFrameLocal!")
