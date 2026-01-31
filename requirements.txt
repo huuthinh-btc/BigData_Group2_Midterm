@@ -1,6 +1,6 @@
 vaex[full]==4.16.0
-pydantic<2
-streamlit
+pydantic==1.10.13
+streamlit==1.32.0
 pymongo
 pandas
 plotly
