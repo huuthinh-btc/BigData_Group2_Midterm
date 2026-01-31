@@ -47,7 +47,7 @@ st.write(pdf.dtypes)
 st.subheader("📈 Basic Statistics (Vaex)")
 st.write(df.describe())
 
-# ========== FIX: Filter out columns with all NaN ==========
+
 numeric_cols = pdf.select_dtypes(include="number").columns.tolist()
 numeric_cols = [col for col in numeric_cols if pdf[col].notna().sum() > 0]  # Only columns with data
 
@@ -59,7 +59,7 @@ if numeric_cols:
     st.write(f"Min: {pdf[column].min()}, Max: {pdf[column].max()}")
     st.write(f"Non-null count: {pdf[column].notna().sum()}")
     
-    # ========== FIX: Remove NaN values before plotting ==========
+    
     plot_data = pdf[pdf[column].notna()]
     
     if len(plot_data) > 0:
@@ -74,7 +74,10 @@ if numeric_cols:
         fig.update_layout(
             xaxis_title=column.capitalize(),
             yaxis_title="Count",
-            showlegend=False
+            showlegend=False,
+            xaxis=dict(
+                range=[plot_data[column].min() - 5, plot_data[column].max() + 5]
+            )
         )
         st.plotly_chart(fig, use_container_width=True)
     else:
