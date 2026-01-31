@@ -4,78 +4,81 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from pymongo import MongoClient
 
-# Cấu hình trang
+# 1. Cấu hình trang
 st.set_page_config(page_title="Vaex MongoDB Analytics", layout="wide")
 
 st.title("📊 Vaex + MongoDB Analytics Dashboard")
 
-# 1. Kết nối và Lấy dữ liệu (Sử dụng Cache để tránh load lại liên tục)
+# 2. Kết nối và Lấy dữ liệu
 @st.cache_data
 def load_data():
     uri = "mongodb+srv://bigdata:bigdata123@bigdatacluster.ydpwbpy.mongodb.net/bigdata_midterm?retryWrites=true&w=majority"
-    client = MongoClient(uri)
-    db = client["bigdata_midterm"]
-    collection = db["banking_call"]
-    
-    # Lấy toàn bộ dữ liệu
-    data = list(collection.find({}, {"_id": 0}))
-    if not data:
+    try:
+        client = MongoClient(uri)
+        db = client["bigdata_midterm"]
+        collection = db["banking_call"]
+        
+        data = list(collection.find({}, {"_id": 0}))
+        if not data:
+            return None
+        
+        pdf = pd.DataFrame(data)
+        
+        # Ép kiểu dữ liệu số để tránh lỗi khi vẽ biểu đồ
+        for col in pdf.columns:
+            if pdf[col].dtype == 'object':
+                try:
+                    pdf[col] = pd.to_numeric(pdf[col])
+                except:
+                    pass
+        
+        # Chuyển sang Vaex
+        return vaex.from_pandas(pdf)
+    except Exception as e:
+        st.error(f"Lỗi kết nối: {e}")
         return None
-    
-    # Chuyển sang Pandas trước khi đưa vào Vaex
-    pdf = pd.DataFrame(data)
-    
-    # Ép kiểu dữ liệu (Quan trọng: Đảm bảo các cột số thực sự là số)
-    for col in pdf.columns:
-        if pdf[col].dtype == 'object':
-            try:
-                pdf[col] = pd.to_numeric(pdf[col])
-            except:
-                pass
-    return vaex.from_pandas(pdf)
 
 df = load_data()
 
 if df is None:
-    st.error("❌ Không tìm thấy dữ liệu trong MongoDB!")
+    st.error("❌ Không thể tải dữ liệu!")
     st.stop()
 
-# 2. Dataset Preview
+# Hàm hỗ trợ hiển thị an toàn cho cả Vaex và Pandas
+def safe_display(obj):
+    if hasattr(obj, 'to_pandas'):
+        return obj.to_pandas()
+    return obj
+
+# 3. Hiển thị dữ liệu
 st.subheader("🔍 Dataset Preview")
-st.dataframe(df.head(10).to_pandas_df()) # Chuyển về pandas để Streamlit hiển thị đẹp hơn
+# Lấy 10 dòng đầu và hiển thị
+st.dataframe(safe_display(df.head(10)))
 
-# 3. Thống kê cơ bản
-st.subheader("📈 Basic Statistics")
-# Vaex .describe() trả về dataframe, cần .to_pandas_df() để hiển thị
-st.write(df.describe().to_pandas_df())
+st.subheader("📈 Thống kê mô tả (Descriptive Statistics)")
+# Fix lỗi AttributeError ở đây bằng cách dùng safe_display
+summary = df.describe()
+st.write(safe_display(summary))
 
+st.divider()
 
-# 4. Trực quan hóa dữ liệu (Fix lỗi trống cột/biểu đồ)
+# 4. Trực quan hóa dữ liệu
 st.subheader("📊 Phân tích Biểu đồ")
 
-# Lấy danh sách cột là kiểu số
+# Lọc các cột là số
 numeric_cols = [name for name, dtype in df.dtypes.items() if dtype.is_numpy or dtype.is_float or dtype.is_integer]
 
 if numeric_cols:
     column = st.selectbox("Chọn cột dữ liệu để vẽ Histogram:", numeric_cols)
     
-    # Tính toán Histogram bằng Vaex (hiệu suất cao)
-    # Chúng ta lấy min, max để chia bin
-    xmin, xmax = df.minmax(column)
+    fig, ax = plt.subplots(figsize=(10, 5))
     
-    # Vẽ biểu đồ
-    fig, ax = plt.subplots(figsize=(10, 4))
-    df.viz.histogram(column, show=False, ax=ax) # Sử dụng thư viện viz tích hợp của Vaex
+    # Sử dụng viz của vaex để vẽ
+    df.viz.histogram(column, show=False, ax=ax)
     
-    ax.set_title(f"Phân phối của cột: {column}")
-    ax.set_xlabel(column)
-    ax.set_ylabel("Tần suất")
-    
-    st.pyplot(fig) # Hiển thị biểu đồ lên Streamlit
-    
-    # Hiển thị thêm bảng đếm số lượng bản ghi
-    st.info(f"Tổng số bản ghi: {len(df):,}")
+    ax.set_title(f"Phân phối của: {column}")
+    st.pyplot(fig)
 else:
-    st.warning("⚠️ Không tìm thấy cột dữ liệu dạng số nào để vẽ biểu đồ.")
+    st.warning("⚠️ Không tìm thấy cột dữ liệu số.")
 
-st.success("✅ Dashboard đã tải thành công!")
+st.success("✅ Dashboard đã được sửa lỗi thành công!")
