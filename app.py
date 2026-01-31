@@ -49,7 +49,6 @@ st.subheader("📈 Basic Statistics")
 # Vaex .describe() trả về dataframe, cần .to_pandas_df() để hiển thị
 st.write(df.describe().to_pandas_df())
 
----
 
 # 4. Trực quan hóa dữ liệu (Fix lỗi trống cột/biểu đồ)
 st.subheader("📊 Phân tích Biểu đồ")
