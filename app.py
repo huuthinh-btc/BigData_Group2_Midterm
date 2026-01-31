@@ -10,6 +10,25 @@ st.set_page_config(page_title="Vaex MongoDB Analytics", layout="wide")
 
 st.title("📊 Vaex + MongoDB Analytics Dashboard")
 
+# --- HÀM TRỢ GIÚP VẠN NĂNG ---
+def force_to_pandas(obj):
+    """Chuyển đổi bất kỳ đối tượng Vaex nào sang Pandas một cách an toàn"""
+    if isinstance(obj, pd.DataFrame):
+        return obj
+    # Thử các phương thức phổ biến của Vaex
+    for method in ['to_pandas_df', 'to_pandas', 'to_dict']:
+        if hasattr(obj, method):
+            try:
+                result = getattr(obj, method)()
+                return pd.DataFrame(result) if method == 'to_dict' else result
+            except:
+                continue
+    # Nếu là Vaex dataframe nhưng không có phương thức trên, lấy giá trị thô
+    try:
+        return pd.DataFrame({name: obj[name].values for name in obj.column_names})
+    except:
+        return obj
+
 # 2. Kết nối và Lấy dữ liệu
 @st.cache_data
 def load_data():
@@ -48,46 +67,35 @@ if df is None:
 col1, col2 = st.columns([1, 1])
 
 with col1:
-    st.subheader("🔍 Data Preview")
-    st.dataframe(df.head(10).to_pandas())
+    st.subheader("🔍 Dataset Preview")
+    # Sử dụng hàm force_to_pandas để an toàn tuyệt đối
+    preview_data = force_to_pandas(df.head(10))
+    st.dataframe(preview_data)
 
 with col2:
     st.subheader("📈 Statistics")
-    # Vaex describe trả về pandas-like dataframe
-    st.write(df.describe())
+    # Vaex describe thường trả về Pandas, dùng hàm an toàn để bọc lại
+    stats = df.describe()
+    st.write(force_to_pandas(stats))
 
 st.divider()
 
-# 4. Vẽ biểu đồ Histogram (Cách thủ công an toàn)
+# 4. Vẽ biểu đồ Histogram
 st.subheader("📊 Phân tích Biểu đồ Histogram")
 
-numeric_cols = [name for name, dtype in df.dtypes.items() if dtype.is_numpy or dtype.is_float or dtype.is_integer]
+# Lấy danh sách cột số bằng cách kiểm tra kiểu dữ liệu của Vaex
+numeric_cols = [name for name in df.column_names if df[name].dtype.is_float or df[name].dtype.is_integer]
 
 if numeric_cols:
-    column = st.selectbox("Chọn cột dữ liệu:", numeric_cols)
+    column = st.selectbox("Chọn cột dữ liệu để vẽ:", numeric_cols)
     
-    # Sử dụng Vaex để tính toán Histogram (Xử lý cực nhanh trên Big Data)
-    # Chúng ta chia làm 30 bins
-    counts = df.count(binby=column, shape=30, limits='minmax')
-    limits = df.minmax(column)
-    x_values = np.linspace(limits[0], limits[1], 30)
+    # Tính toán Histogram bằng Vaex (Cực nhanh)
+    # limits='minmax' để tự động xác định phạm vi
+    try:
+        counts = df.count(binby=column, shape=30, limits='minmax')
+        min_val, max_val = df.minmax(column)
+        
+        # Tạo trục X cho biểu đồ
+        x_values = np.linspace(min_val, max_val, 30)
 
-    # Vẽ biểu đồ bằng Matplotlib chuẩn
-    fig, ax = plt.subplots(figsize=(10, 4))
-    ax.bar(x_values, counts, width=(limits[1]-limits[0])/30, color='skyblue', edgecolor='black', alpha=0.7)
-    
-    ax.set_title(f"Phân phối của cột: {column}")
-    ax.set_xlabel(column)
-    ax.set_ylabel("Số lượng bản ghi")
-    
-    st.pyplot(fig)
-    
-    # Bonus: Hiển thị biểu đồ dạng bảng của Streamlit (tùy chọn)
-    if st.checkbox("Hiển thị dạng bảng số liệu"):
-        chart_data = pd.DataFrame({'Giá trị': x_values, 'Số lượng': counts})
-        st.line_chart(chart_data.set_index('Giá trị'))
-
-else:
-    st.warning("⚠️ Không tìm thấy cột dữ liệu số.")
-
-st.success("✅ Dashboard đã được sửa lỗi hiển thị!")
+        fig, ax = plt
