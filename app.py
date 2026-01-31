@@ -1,72 +1,82 @@
 import streamlit as st
 import vaex
-from pymongo import MongoClient
 import pandas as pd
-import plotly.express as px
+import matplotlib.pyplot as plt
+from pymongo import MongoClient
 
+# Cấu hình trang
 st.set_page_config(page_title="Vaex MongoDB Analytics", layout="wide")
+
 st.title("📊 Vaex + MongoDB Analytics Dashboard")
 
-uri = "mongodb+srv://bigdata:bigdata123@bigdatacluster.ydpwbpy.mongodb.net/bigdata_midterm?retryWrites=true&w=majority"
-client = MongoClient(uri)
-db = client["bigdata_midterm"]
-collection = db["banking_call"]
+# 1. Kết nối và Lấy dữ liệu (Sử dụng Cache để tránh load lại liên tục)
+@st.cache_data
+def load_data():
+    uri = "mongodb+srv://bigdata:bigdata123@bigdatacluster.ydpwbpy.mongodb.net/bigdata_midterm?retryWrites=true&w=majority"
+    client = MongoClient(uri)
+    db = client["bigdata_midterm"]
+    collection = db["banking_call"]
+    
+    # Lấy toàn bộ dữ liệu
+    data = list(collection.find({}, {"_id": 0}))
+    if not data:
+        return None
+    
+    # Chuyển sang Pandas trước khi đưa vào Vaex
+    pdf = pd.DataFrame(data)
+    
+    # Ép kiểu dữ liệu (Quan trọng: Đảm bảo các cột số thực sự là số)
+    for col in pdf.columns:
+        if pdf[col].dtype == 'object':
+            try:
+                pdf[col] = pd.to_numeric(pdf[col])
+            except:
+                pass
+    return vaex.from_pandas(pdf)
 
-data = list(collection.find({}, {"_id": 0}))
-if len(data) == 0:
-    st.error("No data found in MongoDB collection")
+df = load_data()
+
+if df is None:
+    st.error("❌ Không tìm thấy dữ liệu trong MongoDB!")
     st.stop()
 
-pdf = pd.DataFrame(data)
-
-st.subheader("🔍 Data Quality Check")
-st.write("Missing values per column:")
-st.write(pdf.isnull().sum())
-st.write(f"Total rows: {len(pdf)}")
-
-df = vaex.from_pandas(pdf)
-
+# 2. Dataset Preview
 st.subheader("🔍 Dataset Preview")
-st.dataframe(pdf.head(20))
+st.dataframe(df.head(10).to_pandas_df()) # Chuyển về pandas để Streamlit hiển thị đẹp hơn
 
-st.subheader("📦 Data Types")
-st.write(pdf.dtypes)
+# 3. Thống kê cơ bản
+st.subheader("📈 Basic Statistics")
+# Vaex .describe() trả về dataframe, cần .to_pandas_df() để hiển thị
+st.write(df.describe().to_pandas_df())
 
-st.subheader("📈 Basic Statistics (Vaex)")
-st.write(df.describe())
+---
 
-numeric_cols = pdf.select_dtypes(include=['int64', 'float64', 'int32', 'float32']).columns.tolist()
-numeric_cols = [col for col in numeric_cols if pdf[col].notna().sum() > 0]
+# 4. Trực quan hóa dữ liệu (Fix lỗi trống cột/biểu đồ)
+st.subheader("📊 Phân tích Biểu đồ")
+
+# Lấy danh sách cột là kiểu số
+numeric_cols = [name for name, dtype in df.dtypes.items() if dtype.is_numpy or dtype.is_float or dtype.is_integer]
 
 if numeric_cols:
-    column = st.selectbox("Select numeric column", numeric_cols)
+    column = st.selectbox("Chọn cột dữ liệu để vẽ Histogram:", numeric_cols)
     
-    st.write(f"Value range for {column}:")
-    st.write(f"Min: {pdf[column].min()}, Max: {pdf[column].max()}")
-    st.write(f"Non-null count: {pdf[column].notna().sum()}")
+    # Tính toán Histogram bằng Vaex (hiệu suất cao)
+    # Chúng ta lấy min, max để chia bin
+    xmin, xmax = df.minmax(column)
     
-    plot_data = pdf[pdf[column].notna()]
+    # Vẽ biểu đồ
+    fig, ax = plt.subplots(figsize=(10, 4))
+    df.viz.histogram(column, show=False, ax=ax) # Sử dụng thư viện viz tích hợp của Vaex
     
-    if len(plot_data) > 0:
-        fig = px.histogram(
-            plot_data,
-            x=column,
-            nbins=30,
-            title=f"Histogram of {column}",
-            color_discrete_sequence=['#636EFA']
-        )
-        
-        fig.update_layout(
-            xaxis_title=column.capitalize(),
-            yaxis_title="Count",
-            showlegend=False,
-            bargap=0.1
-        )
-        
-        st.plotly_chart(fig, use_container_width=True)
-    else:
-        st.warning(f"No valid data for column '{column}'")
+    ax.set_title(f"Phân phối của cột: {column}")
+    ax.set_xlabel(column)
+    ax.set_ylabel("Tần suất")
+    
+    st.pyplot(fig) # Hiển thị biểu đồ lên Streamlit
+    
+    # Hiển thị thêm bảng đếm số lượng bản ghi
+    st.info(f"Tổng số bản ghi: {len(df):,}")
 else:
-    st.warning("No numeric columns with valid data available")
+    st.warning("⚠️ Không tìm thấy cột dữ liệu dạng số nào để vẽ biểu đồ.")
 
-st.success("✅ Dashboard running successfully with Vaex + MongoDB!")
+st.success("✅ Dashboard đã tải thành công!")
