@@ -83,4 +83,3 @@ else:
     st.warning("No numeric columns with valid data available")
 
 st.success("✅ Dashboard running successfully with Vaex + MongoDB!")
-![image](https://cdn-uploads.huggingface.co/production/uploads/697daf71fa9b3b55cf165598/KE4k3v6ZfWnVWNV4BxzAg.png)
